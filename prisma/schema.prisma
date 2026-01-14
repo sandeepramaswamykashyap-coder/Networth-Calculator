@@ -1,0 +1,294 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum AccountType {
+  ASSET
+  DEBT
+  INVESTMENT
+  INSURANCE
+  INCOME
+  REVOLVING_CREDIT
+}
+
+enum Ownership {
+  SELF
+  SPOUSE
+  JOINT
+  FAMILY
+  BUSINESS
+}
+
+enum AssetSubtype {
+  CASH
+  SAVINGS
+  CHECKING
+  REAL_ESTATE_PRIMARY
+  REAL_ESTATE_OTHER
+  VEHICLE
+  JEWELRY
+  VALUABLES
+  BUSINESS_OWNERSHIP
+  ESOP
+  RSU
+}
+
+enum DebtSubtype {
+  HOME_LOAN
+  PERSONAL_LOAN
+  EDUCATION_LOAN
+  AUTO_LOAN
+  GOLD_LOAN
+  BUSINESS_LOAN
+  BNPL
+  CREDIT_LINE
+  LOAN_AGAINST_SECURITIES
+  MORTGAGE_OTHER
+}
+
+enum InvestmentSubtype {
+  EQUITY_STOCKS
+  ETFs
+  MUTUAL_FUNDS
+  BONDS
+  T_BILLS
+  FIXED_DEPOSITS
+  RD
+  EPF
+  PPF
+  NPS
+  CRYPTO
+  COMMODITIES
+  REAL_ESTATE_INVESTMENT
+  REITs
+}
+
+enum InsuranceSubtype {
+  LIFE
+  HEALTH
+  MOTOR
+  HOME
+  PROPERTY
+  TRAVEL
+  PERSONAL_ACCIDENT
+  DISABILITY
+  LIABILITY
+}
+
+enum RevolvingCreditSubtype {
+  CREDIT_CARD
+  BNPL
+  LINE_OF_CREDIT
+  OVERDRAFT
+}
+
+enum IncomeSubtype {
+  SALARY
+  BUSINESS
+  FREELANCE
+  RENTAL
+  DIVIDENDS
+  INTEREST
+  CAPITAL_GAINS
+  OTHER
+}
+
+enum GoalType {
+  EMERGENCY_FUND
+  DEBT_FREEDOM
+  HOME_DOWN_PAYMENT
+  RETIREMENT
+  TRAVEL
+  EDUCATION
+  OTHER
+}
+
+enum RecommendationSeverity {
+  INFO
+  WARN
+  CRITICAL
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String
+  baseCurrency  String    @default("USD")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  snapshots     Snapshot[]
+  accounts      Account[]
+  goals         Goal[]
+  documents     Document[]
+  
+  @@index([email])
+}
+
+model Document {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  fileName    String
+  filePath    String
+  fileSize    Int
+  mimeType    String
+  accountId   String?  // Optional: link to account
+  snapshotId  String?  // Optional: link to snapshot
+  itemId      String?  // Optional: link to item
+  notes       String?
+  uploadedAt  DateTime @default(now())
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([accountId])
+  @@index([snapshotId])
+}
+
+model Snapshot {
+  id          String   @id @default(cuid())
+  userId      String
+  date        DateTime
+  baseCurrency String  @default("USD")
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  items       Item[]
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, date])
+  @@index([date])
+}
+
+model Account {
+  id          String      @id @default(cuid())
+  userId      String
+  name        String
+  type        AccountType
+  subtype     String?
+  institution String?
+  currency    String      @default("USD")
+  ownership   Ownership   @default(SELF)
+  tags        String? // JSON array of tags
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  items       Item[]
+  
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, type])
+  @@index([type])
+}
+
+model Item {
+  id            String    @id @default(cuid())
+  accountId     String
+  snapshotId    String
+  name          String
+  category      String?
+  amount        Float     @default(0)
+  units         Float?
+  price         Float?
+  interestRate  Float?
+  maturityDate  DateTime?
+  
+  // Debt-specific fields
+  principalOutstanding Float?
+  emi                 Float?
+  tenureMonths        Int?
+  nextDueDate         DateTime?
+  lender              String?
+  secured             Boolean?
+  
+  // Investment-specific fields
+  navOrPrice      Float?
+  marketValue     Float?
+  costBasis       Float?
+  expectedReturn  Float?
+  lockInEnd       DateTime?
+  taxBucket       String?
+  
+  // Revolving credit-specific fields
+  creditLimit     Float?
+  currentBalance  Float?
+  statementDate   DateTime?
+  dueDate         DateTime?
+  minDue          Float?
+  apr             Float?
+  utilization     Float?
+  
+  // Income-specific fields
+  frequency       String? // monthly, quarterly, annual, etc.
+  nextPayDate     DateTime?
+  stabilityScore  Int?
+  
+  // Asset-specific fields
+  estimatedValue  Float?
+  valuationDate   DateTime?
+  liquidityScore  Int?
+  depreciation    Float?
+  
+  // Insurance-specific fields
+  premium         Float?
+  renewalDate     DateTime?
+  coverageAmount  Float?
+  deductible      Float?
+  riders          String? // JSON
+  policyType      String?
+  insurer         String?
+  nominee         String?
+  cashValue       Float?
+  maturityValue   Float?
+  
+  account   Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  snapshot  Snapshot  @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  
+  @@index([accountId])
+  @@index([snapshotId])
+}
+
+model Goal {
+  id          String    @id @default(cuid())
+  userId      String
+  type        GoalType
+  name        String
+  targetAmount Float
+  targetDate   DateTime?
+  priority     Int       @default(5) // 1-10 scale
+  currentAmount Float    @default(0)
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, type])
+  @@index([type])
+}
+
+model Recommendation {
+  id             String                @id @default(cuid())
+  severity       RecommendationSeverity
+  title          String
+  rationale      String
+  suggestedAction String
+  estimatedImpact String?
+  ruleId         String? // identifier for which rule generated this
+  createdAt      DateTime              @default(now())
+  
+  @@index([severity])
+}
